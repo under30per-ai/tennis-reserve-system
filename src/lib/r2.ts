@@ -1,5 +1,6 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { v4 as uuidv4 } from 'uuid';
+import { notifyDiscord } from '@/lib/discord';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
@@ -48,16 +49,29 @@ export async function uploadProductImage(file: File): Promise<string> {
   const key = `products/${uuidv4()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
-  const client = getR2Client();
-  await client.send(
-    new PutObjectCommand({
-      Bucket: getBucketName(),
-      Key: key,
-      Body: buffer,
-      ContentType: file.type,
-      CacheControl: 'public, max-age=31536000, immutable',
-    })
-  );
+  try {
+    const client = getR2Client();
+    await client.send(
+      new PutObjectCommand({
+        Bucket: getBucketName(),
+        Key: key,
+        Body: buffer,
+        ContentType: file.type,
+        CacheControl: 'public, max-age=31536000, immutable',
+      })
+    );
+  } catch (err) {
+    notifyDiscord({
+      title: 'R2画像アップロード失敗',
+      description: err instanceof Error ? err.message : String(err),
+      severity: 'error',
+      fields: [
+        { name: 'Key', value: key, inline: true },
+        { name: 'ContentType', value: file.type, inline: true },
+      ],
+    });
+    throw err;
+  }
 
   return `${getPublicUrl()}/${key}`;
 }
