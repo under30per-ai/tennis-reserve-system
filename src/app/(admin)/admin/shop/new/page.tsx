@@ -9,7 +9,9 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
 import Select from '@/components/ui/Select';
+import ImageUpload from '@/components/ui/ImageUpload';
 import { PRODUCT_CATEGORY_LABELS } from '@/lib/constants';
+import { uploadImage } from '@/app/actions/shop';
 import type { ProductCategory } from '@/types';
 
 const categoryOptions = (Object.entries(PRODUCT_CATEGORY_LABELS) as [ProductCategory, string][]).map(
@@ -20,6 +22,8 @@ export default function NewProductPage() {
   const { addProduct } = useProducts({ eagerLoad: false });
   const toast = useToast();
   const router = useRouter();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -28,13 +32,19 @@ export default function NewProductPage() {
     stock: '0',
     sku: '',
     barcode: '',
-    imageUrl: '',
     displayOrder: '0',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
+      let imageUrl: string | undefined;
+      if (selectedFile) {
+        const fd = new FormData();
+        fd.append('file', selectedFile);
+        imageUrl = await uploadImage(fd);
+      }
       await addProduct({
         name: form.name,
         description: form.description || undefined,
@@ -43,13 +53,15 @@ export default function NewProductPage() {
         stock: parseInt(form.stock),
         sku: form.sku || undefined,
         barcode: form.barcode || undefined,
-        imageUrl: form.imageUrl || undefined,
+        imageUrl,
         displayOrder: parseInt(form.displayOrder) || 0,
       });
       toast.success('商品を追加しました');
       router.push('/admin/shop');
     } catch {
       toast.error('商品の追加に失敗しました');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -75,10 +87,10 @@ export default function NewProductPage() {
             <Input label="SKU" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} />
             <Input label="バーコード" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
           </div>
-          <Input label="画像URL" value={form.imageUrl} onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))} />
+          <ImageUpload onFileSelect={setSelectedFile} />
           <Input label="表示順" type="number" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: e.target.value }))} />
           <div className="flex gap-3 pt-2">
-            <Button type="submit">追加</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'アップロード中...' : '追加'}</Button>
             <Button variant="ghost" type="button" onClick={() => router.back()}>キャンセル</Button>
           </div>
         </form>

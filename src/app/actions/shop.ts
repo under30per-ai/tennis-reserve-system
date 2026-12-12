@@ -18,7 +18,27 @@ import { requireAuth, requireAdmin } from '@/app/actions/auth';
 import { withAdminWrite } from '@/app/actions/admin-guard';
 import { buildPartialUpdate } from '@/lib/db-utils';
 import { writeAuditLog } from '@/lib/audit-log';
+import { uploadProductImage, deleteProductImage } from '@/lib/r2';
 import { TAX_RATE } from '@/lib/constants';
+
+// ── Admin: Image Upload ──────────────────────────────
+
+export async function uploadImage(formData: FormData): Promise<string> {
+  return withAdminWrite(async () => {
+    const file = formData.get('file');
+    if (!(file instanceof File)) throw new Error('ファイルが選択されていません');
+    const url = await uploadProductImage(file);
+    await writeAuditLog({ actorId: 'admin', action: 'upload', targetType: 'product_image', details: url });
+    return url;
+  });
+}
+
+export async function removeImage(imageUrl: string): Promise<void> {
+  return withAdminWrite(async () => {
+    await deleteProductImage(imageUrl);
+    await writeAuditLog({ actorId: 'admin', action: 'delete', targetType: 'product_image', details: imageUrl });
+  });
+}
 
 // ── Admin: Products ───────────────────────────────────
 
@@ -90,6 +110,15 @@ export async function updateProduct(
   }>
 ): Promise<Product | null> {
   return withAdminWrite(async () => {
+    // 画像URL変更時に旧画像をベストエフォート削除
+    if ('imageUrl' in data) {
+      const existing = await db.select({ imageUrl: products.imageUrl }).from(products).where(eq(products.id, id));
+      const oldUrl = existing[0]?.imageUrl;
+      if (oldUrl && oldUrl !== data.imageUrl) {
+        deleteProductImage(oldUrl).catch(() => {});
+      }
+    }
+
     const values = buildPartialUpdate(data, PRODUCT_UPDATE_KEYS, { updatedAt: new Date() });
     const rows = await db
       .update(products)
