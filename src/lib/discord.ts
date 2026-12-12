@@ -1,5 +1,12 @@
 const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
 
+const SENSITIVE_PATH_RE = /\/(invite|reset-password)\/[A-Za-z0-9._~-]+/g;
+
+/** URLやメッセージ中のトークンを除去する */
+export function redact(text: string): string {
+  return text.replace(SENSITIVE_PATH_RE, '/$1/[REDACTED]');
+}
+
 type Severity = 'error' | 'warn' | 'info';
 
 export function notifyDiscord(params: {
