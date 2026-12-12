@@ -35,9 +35,12 @@ export function useCRUD<T, C = never, U = never>(
   actionsRef.current = actions;
 
   const refresh = useCallback(async () => {
-    const data = await actionsRef.current.getAll();
-    setItems(data);
-    setLoading(false);
+    try {
+      const data = await actionsRef.current.getAll();
+      setItems(data);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {

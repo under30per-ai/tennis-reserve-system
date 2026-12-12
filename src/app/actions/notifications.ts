@@ -10,15 +10,21 @@ import { requireAuth } from '@/app/actions/auth';
 export async function getMyNotificationsWithCount(): Promise<{ notifications: Notification[]; unreadCount: number }> {
   const user = await requireAuth();
   if (!user.memberId) return { notifications: [], unreadCount: 0 };
-  const rows = await db
-    .select()
-    .from(notifications)
-    .where(eq(notifications.memberId, user.memberId))
-    .orderBy(desc(notifications.createdAt));
-  const all = rows.map(toNotification);
+  const [rows, countRows] = await Promise.all([
+    db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.memberId, user.memberId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(200),
+    db
+      .select({ value: count() })
+      .from(notifications)
+      .where(and(eq(notifications.memberId, user.memberId), eq(notifications.isRead, false))),
+  ]);
   return {
-    notifications: all,
-    unreadCount: all.filter(n => !n.isRead).length,
+    notifications: rows.map(toNotification),
+    unreadCount: countRows[0]?.value ?? 0,
   };
 }
 
@@ -28,8 +34,13 @@ export async function getMyNotifications(): Promise<Notification[]> {
 }
 
 export async function getUnreadCount(): Promise<number> {
-  const { unreadCount } = await getMyNotificationsWithCount();
-  return unreadCount;
+  const user = await requireAuth();
+  if (!user.memberId) return 0;
+  const rows = await db
+    .select({ value: count() })
+    .from(notifications)
+    .where(and(eq(notifications.memberId, user.memberId), eq(notifications.isRead, false)));
+  return rows[0]?.value ?? 0;
 }
 
 export async function markAsRead(notificationId: string): Promise<void> {

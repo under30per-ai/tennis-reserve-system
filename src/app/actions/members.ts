@@ -160,7 +160,8 @@ export async function searchMembers(query: string): Promise<Member[]> {
         ilike(members.nameKana, pattern),
         ilike(members.email, pattern)
       )
-    );
+    )
+    .limit(100);
   return rows.map(toMember);
 }
 

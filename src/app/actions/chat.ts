@@ -2,8 +2,8 @@
 
 import { db } from '@/db';
 import { chatMessages, members } from '@/db/schema';
-import { toChatMessage, toMember } from '@/db/mappers';
-import { eq, and, or, desc, count } from 'drizzle-orm';
+import { toChatMessage } from '@/db/mappers';
+import { eq, and, or, desc, count, inArray } from 'drizzle-orm';
 import type { ChatMessage, ChatThread, SenderRole } from '@/domain/models';
 import { requireAuth } from '@/app/actions/auth';
 import { containsProhibitedContent } from '@/lib/content-filter';
@@ -113,17 +113,17 @@ export async function getConversationList(): Promise<ChatThread[]> {
   const partnerIds = [...threadMap.keys()].filter((id) => id !== 'admin');
   const memberRows =
     partnerIds.length > 0
-      ? await db.select().from(members).where(
-          or(...partnerIds.map((id) => eq(members.id, id)))
+      ? await db.select({ id: members.id, name: members.name }).from(members).where(
+          inArray(members.id, partnerIds)
         )
       : [];
-  const memberMap = new Map(memberRows.map((r) => [r.id, toMember(r)]));
+  const memberMap = new Map(memberRows.map((r) => [r.id, r.name]));
 
   const threads: ChatThread[] = [];
   for (const [partnerId, data] of threadMap) {
     const lastMsg = data.messages[0];
     const partnerName =
-      partnerId === 'admin' ? '管理者' : memberMap.get(partnerId)?.name ?? '不明';
+      partnerId === 'admin' ? '管理者' : memberMap.get(partnerId) ?? '不明';
     threads.push({
       partnerId,
       partnerName,
