@@ -23,6 +23,10 @@ async function main() {
   let skipped = 0;
 
   for (const row of rows) {
+    if (!row.password) {
+      skipped++;
+      continue;
+    }
     if (isHashedPassword(row.password)) {
       skipped++;
       continue;

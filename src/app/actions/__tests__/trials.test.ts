@@ -40,7 +40,7 @@ vi.mock('@/lib/audit-log', () => ({
 vi.mock('@/lib/email', () => ({
   sendTrialConfirmation: vi.fn().mockResolvedValue(undefined),
   sendTrialStatusUpdate: vi.fn().mockResolvedValue(undefined),
-  sendVerificationCode: vi.fn().mockResolvedValue(undefined),
+  sendInvitationEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ── Import after mocks ────────────────────────────────

@@ -65,6 +65,8 @@ export function toMember(row: MemberRow): Member {
     notes: row.notes,
     avatarColor: row.avatarColor,
     remainingTransfers: row.remainingTransfers,
+    inviteToken: row.inviteToken ?? null,
+    inviteExpiresAt: row.inviteExpiresAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

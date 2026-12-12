@@ -55,6 +55,9 @@ export async function login(
   if (rows.length === 0) return null;
 
   const row = rows[0];
+  if (!row.password) {
+    throw new Error('招待メールからパスワードの設定を完了してください');
+  }
   const passwordValid = await verifyPassword(password, row.password);
   if (!passwordValid) return null;
 

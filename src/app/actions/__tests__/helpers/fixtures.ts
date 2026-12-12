@@ -22,6 +22,8 @@ export function memberRow(overrides: Record<string, unknown> = {}) {
     avatarColor: '#3B82F6',
     remainingTransfers: 2,
     password: 'dummy:hash',
+    inviteToken: null,
+    inviteExpiresAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

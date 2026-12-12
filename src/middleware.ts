@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const COOKIE_NAME = 'tennis_auth';
 
 // Routes that don't require authentication
-const PUBLIC_PATHS = ['/login', '/register', '/trial'];
+const PUBLIC_PATHS = ['/login', '/invite', '/trial'];
 
 // Routes that require admin authentication
 const ADMIN_PREFIX = '/admin';

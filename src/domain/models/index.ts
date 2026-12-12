@@ -19,6 +19,8 @@ export interface Member {
   notes: string;
   avatarColor: string;
   remainingTransfers: number;
+  inviteToken: string | null;
+  inviteExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

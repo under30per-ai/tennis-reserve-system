@@ -43,7 +43,7 @@ export default function useMembers(options?: UseMembersOptions) {
   }, []);
 
   const addMember = useCallback(
-    async (data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor'> & { password: string }) => {
+    async (data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor' | 'inviteToken' | 'inviteExpiresAt'>) => {
       const member = await createMember(data);
       await refresh();
       return member;

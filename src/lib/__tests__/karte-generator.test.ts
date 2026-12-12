@@ -16,6 +16,8 @@ function makeMember(overrides: Partial<Member> = {}): Member {
     notes: '',
     avatarColor: '#3B82F6',
     remainingTransfers: 2,
+    inviteToken: null,
+    inviteExpiresAt: null,
     createdAt: '2024-01-01T00:00:00Z',
     updatedAt: '2024-01-01T00:00:00Z',
     ...overrides,
