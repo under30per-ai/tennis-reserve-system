@@ -35,6 +35,7 @@ vi.mock('@/lib/rate-limit', () => ({
 
 vi.mock('@/app/actions/notification-helper', () => ({
   createNotificationInternal: vi.fn().mockResolvedValue({}),
+  createNotificationsBatch: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@/lib/audit-log', () => ({
@@ -88,16 +89,16 @@ describe('cancelLessonInstance', () => {
     await cancelLessonInstance('li1', '雨天中止');
     expect(mockDb.update).toHaveBeenCalled();
 
-    const { createNotificationInternal } = await import(
+    const { createNotificationsBatch } = await import(
       '@/app/actions/notification-helper'
     );
-    expect(createNotificationInternal).toHaveBeenCalledWith(
-      'm1',
-      'lesson_cancel',
-      expect.any(String),
-      expect.stringContaining('雨天中止'),
-      'li1'
-    );
+    expect(createNotificationsBatch).toHaveBeenCalledWith([
+      expect.objectContaining({
+        memberId: 'm1',
+        type: 'lesson_cancel',
+        relatedId: 'li1',
+      }),
+    ]);
   });
 });
 

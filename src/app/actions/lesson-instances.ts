@@ -9,7 +9,7 @@ import { generateInstancesForSlot } from '@/lib/calendar-utils';
 import { validateDateString } from '@/lib/validators';
 import { requireAuth } from '@/app/actions/auth';
 import { withAdminWrite } from '@/app/actions/admin-guard';
-import { createNotificationInternal as createNotification } from '@/app/actions/notification-helper';
+import { createNotificationsBatch } from '@/app/actions/notification-helper';
 import { buildPartialUpdate } from '@/lib/db-utils';
 import { writeAuditLog } from '@/lib/audit-log';
 
@@ -128,15 +128,15 @@ export async function cancelLessonInstance(id: string, reason: string): Promise<
             inArray(reservations.status, ['confirmed', 'waitlisted'])
           )
         );
-      for (const r of resRows) {
-        await createNotification(
-          r.memberId,
-          'lesson_cancel',
-          'レッスンが中止になりました',
-          `${instance.date} ${instance.startTime}〜${instance.endTime} のレッスンが中止になりました。理由: ${reason}`,
-          id
-        );
-      }
+      await createNotificationsBatch(
+        resRows.map((r) => ({
+          memberId: r.memberId,
+          type: 'lesson_cancel' as const,
+          title: 'レッスンが中止になりました',
+          message: `${instance.date} ${instance.startTime}〜${instance.endTime} のレッスンが中止になりました。理由: ${reason}`,
+          relatedId: id,
+        }))
+      );
     }
   } catch {
     // 通知失敗はキャンセル操作には影響させない

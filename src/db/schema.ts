@@ -227,6 +227,7 @@ export const reservations = pgTable('reservations', {
   index('idx_reservations_lesson_instance_id').on(table.lessonInstanceId),
   index('idx_reservations_member_id').on(table.memberId),
   index('idx_reservations_member_status').on(table.memberId, table.status),
+  index('idx_reservations_instance_status').on(table.lessonInstanceId, table.status),
 ]);
 
 export const emailVerifications = pgTable('email_verifications', {
@@ -275,6 +276,7 @@ export const notifications = pgTable('notifications', {
 }, (table) => [
   index('idx_notifications_member_id').on(table.memberId),
   index('idx_notifications_member_read').on(table.memberId, table.isRead),
+  index('idx_notifications_member_created').on(table.memberId, table.createdAt),
 ]);
 
 // ── Tickets ───────────────────────────────────────────

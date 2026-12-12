@@ -27,3 +27,18 @@ export async function createNotificationInternal(
     .returning();
   return toNotification(rows[0]);
 }
+
+export async function createNotificationsBatch(
+  items: { memberId: string; type: NotificationType; title: string; message: string; relatedId?: string }[]
+): Promise<void> {
+  if (items.length === 0) return;
+  await db.insert(notifications).values(
+    items.map((n) => ({
+      memberId: n.memberId,
+      type: n.type,
+      title: n.title,
+      message: n.message,
+      relatedId: n.relatedId ?? null,
+    }))
+  );
+}

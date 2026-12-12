@@ -21,6 +21,16 @@ import { writeAuditLog } from '@/lib/audit-log';
 import { uploadProductImage, deleteProductImage, deleteProductImages } from '@/lib/r2';
 import { TAX_RATE } from '@/lib/constants';
 
+// ── Helpers ──────────────────────────────────────────
+
+async function restoreStock(items: { productId: string; quantity: number }[]) {
+  await Promise.all(items.map((item) =>
+    db.update(products)
+      .set({ stock: sql`${products.stock} + ${item.quantity}` })
+      .where(eq(products.id, item.productId))
+  ));
+}
+
 // ── Admin: Image Upload ──────────────────────────────
 
 export async function uploadImage(formData: FormData): Promise<string> {
@@ -217,12 +227,7 @@ export async function updateShopOrderStatus(
         .select()
         .from(shopOrderItems)
         .where(eq(shopOrderItems.orderId, id));
-      for (const item of itemRows) {
-        await db
-          .update(products)
-          .set({ stock: sql`${products.stock} + ${item.quantity}` })
-          .where(eq(products.id, item.productId));
-      }
+      await restoreStock(itemRows.map((i) => ({ productId: i.productId, quantity: i.quantity })));
     }
 
     const result = await db
@@ -367,13 +372,13 @@ export async function createShopOrder(data: {
     .returning();
   const order = orderRows[0];
 
-  // 注文明細作成
-  for (const item of orderItems) {
-    await db.insert(shopOrderItems).values({
+  // 注文明細作成（一括INSERT）
+  await db.insert(shopOrderItems).values(
+    orderItems.map((item) => ({
       orderId: order.id,
       ...item,
-    });
-  }
+    }))
+  );
 
   return toShopOrder(order);
 }
@@ -428,12 +433,7 @@ export async function cancelMyShopOrder(orderId: string): Promise<ShopOrder> {
     .select()
     .from(shopOrderItems)
     .where(eq(shopOrderItems.orderId, orderId));
-  for (const item of itemRows) {
-    await db
-      .update(products)
-      .set({ stock: sql`${products.stock} + ${item.quantity}` })
-      .where(eq(products.id, item.productId));
-  }
+  await restoreStock(itemRows.map((i) => ({ productId: i.productId, quantity: i.quantity })));
 
   // ステータス更新
   const rows = await db

@@ -42,12 +42,7 @@ describe('getUnreadCount', () => {
   });
   it('returns count for member', async () => {
     setAuthenticatedUser(mockCookieStore, MEMBER_USER);
-    mockDb.select.mockReturnValue(createChainMock([
-      notificationRow({ id: 'n1', isRead: false }),
-      notificationRow({ id: 'n2', isRead: false }),
-      notificationRow({ id: 'n3', isRead: false }),
-      notificationRow({ id: 'n4', isRead: true }),
-    ]));
+    mockDb.select.mockReturnValue(createChainMock([{ value: 3 }]));
     expect(await getUnreadCount()).toBe(3);
   });
 });
