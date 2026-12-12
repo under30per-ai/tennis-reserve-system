@@ -189,18 +189,16 @@ export async function registerMember(data: {
   // Hash the password before storing in the verification table
   const hashedPassword = await hashPassword(data.password);
 
-  // トランザクションで既存レコード削除→新規挿入を原子的に実行
-  await db.transaction(async (tx) => {
-    await tx.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-    await tx.insert(emailVerifications).values({
-      email: data.email,
-      code,
-      name: data.name,
-      nameKana: data.nameKana,
-      phone: data.phone,
-      password: hashedPassword,
-      expiresAt,
-    });
+  // 既存レコード削除→新規挿入を順次実行（neon-httpはトランザクション非対応）
+  await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
+  await db.insert(emailVerifications).values({
+    email: data.email,
+    code,
+    name: data.name,
+    nameKana: data.nameKana,
+    phone: data.phone,
+    password: hashedPassword,
+    expiresAt,
   });
 
   try {
