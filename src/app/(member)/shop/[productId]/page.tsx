@@ -20,6 +20,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -44,6 +45,8 @@ export default function ProductDetailPage() {
   if (loading || !product) return <LoadingSpinner />;
 
   const catColor = PRODUCT_CATEGORY_COLORS[product.category as ProductCategory];
+  const images = product.imageUrls;
+  const hasImages = images.length > 0;
 
   return (
     <div className="space-y-4">
@@ -52,9 +55,29 @@ export default function ProductDetailPage() {
       </button>
 
       <Card>
-        {product.imageUrl ? (
-          <div className="w-full h-48 bg-gray-100 rounded-lg mb-4 overflow-hidden">
-            <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+        {hasImages ? (
+          <div className="space-y-2">
+            <div className="w-full h-48 bg-gray-100 rounded-lg overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={images[selectedImageIndex]} alt={product.name} className="w-full h-full object-cover" />
+            </div>
+            {images.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {images.map((url, idx) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => setSelectedImageIndex(idx)}
+                    className={`flex-shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition-colors ${
+                      idx === selectedImageIndex ? 'border-court-green' : 'border-gray-200'
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt={`${product.name} ${idx + 1}`} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="w-full h-48 bg-gray-50 rounded-lg mb-4 flex items-center justify-center">

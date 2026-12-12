@@ -419,7 +419,7 @@ export const products = pgTable('products', {
   stock: integer('stock').notNull().default(0),
   sku: varchar('sku', { length: 100 }),
   barcode: varchar('barcode', { length: 100 }),
-  imageUrl: varchar('image_url', { length: 2000 }),
+  imageUrls: jsonb('image_urls').notNull().default([]).$type<string[]>(),
   isActive: boolean('is_active').notNull().default(true),
   displayOrder: integer('display_order').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

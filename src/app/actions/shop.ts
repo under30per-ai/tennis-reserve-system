@@ -18,7 +18,7 @@ import { requireAuth, requireAdmin } from '@/app/actions/auth';
 import { withAdminWrite } from '@/app/actions/admin-guard';
 import { buildPartialUpdate } from '@/lib/db-utils';
 import { writeAuditLog } from '@/lib/audit-log';
-import { uploadProductImage, deleteProductImage } from '@/lib/r2';
+import { uploadProductImage, deleteProductImage, deleteProductImages } from '@/lib/r2';
 import { TAX_RATE } from '@/lib/constants';
 
 // ── Admin: Image Upload ──────────────────────────────
@@ -66,7 +66,7 @@ export async function createProduct(data: {
   stock: number;
   sku?: string;
   barcode?: string;
-  imageUrl?: string;
+  imageUrls?: string[];
   displayOrder?: number;
 }): Promise<Product> {
   return withAdminWrite(async () => {
@@ -80,7 +80,7 @@ export async function createProduct(data: {
         stock: data.stock,
         sku: data.sku ?? null,
         barcode: data.barcode ?? null,
-        imageUrl: data.imageUrl ?? null,
+        imageUrls: data.imageUrls ?? [],
         displayOrder: data.displayOrder ?? 0,
       })
       .returning();
@@ -91,7 +91,7 @@ export async function createProduct(data: {
 
 const PRODUCT_UPDATE_KEYS = [
   'name', 'description', 'category', 'price', 'stock',
-  'sku', 'barcode', 'imageUrl', 'displayOrder', 'isActive',
+  'sku', 'barcode', 'imageUrls', 'displayOrder', 'isActive',
 ] as const;
 
 export async function updateProduct(
@@ -104,18 +104,20 @@ export async function updateProduct(
     stock: number;
     sku: string | null;
     barcode: string | null;
-    imageUrl: string | null;
+    imageUrls: string[];
     displayOrder: number;
     isActive: boolean;
   }>
 ): Promise<Product | null> {
   return withAdminWrite(async () => {
-    // 画像URL変更時に旧画像をベストエフォート削除
-    if ('imageUrl' in data) {
-      const existing = await db.select({ imageUrl: products.imageUrl }).from(products).where(eq(products.id, id));
-      const oldUrl = existing[0]?.imageUrl;
-      if (oldUrl && oldUrl !== data.imageUrl) {
-        deleteProductImage(oldUrl).catch(() => {});
+    // 画像URL変更時に削除された画像をベストエフォート削除
+    if ('imageUrls' in data) {
+      const existing = await db.select({ imageUrls: products.imageUrls }).from(products).where(eq(products.id, id));
+      const oldUrls = (existing[0]?.imageUrls as string[]) ?? [];
+      const newUrls = data.imageUrls ?? [];
+      const removedUrls = oldUrls.filter((url) => !newUrls.includes(url));
+      if (removedUrls.length > 0) {
+        deleteProductImages(removedUrls).catch(() => {});
       }
     }
 

@@ -356,7 +356,7 @@ export interface Product {
   stock: number;
   sku: string | null;
   barcode: string | null;
-  imageUrl: string | null;
+  imageUrls: string[];
   isActive: boolean;
   displayOrder: number;
   createdAt: string;

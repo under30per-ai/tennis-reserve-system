@@ -77,3 +77,7 @@ export async function deleteProductImage(imageUrl: string): Promise<void> {
     })
   );
 }
+
+export async function deleteProductImages(urls: string[]): Promise<void> {
+  await Promise.allSettled(urls.map((url) => deleteProductImage(url)));
+}

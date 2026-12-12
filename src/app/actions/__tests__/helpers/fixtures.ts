@@ -76,7 +76,7 @@ export function productRow(overrides: Record<string, unknown> = {}) {
     stock: 10,
     sku: null,
     barcode: null,
-    imageUrl: null,
+    imageUrls: [],
     isActive: true,
     displayOrder: 0,
     createdAt: NOW,

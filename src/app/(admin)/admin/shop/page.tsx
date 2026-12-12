@@ -46,9 +46,9 @@ export default function AdminProductsPage() {
             const catColor = PRODUCT_CATEGORY_COLORS[product.category as ProductCategory];
             return (
               <Card key={product.id} className="cursor-pointer" onClick={() => router.push(`/admin/shop/${product.id}`)}>
-                {product.imageUrl && (
+                {product.imageUrls[0] && (
                   <div className="w-full h-32 bg-gray-100 rounded-lg mb-3 overflow-hidden">
-                    <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                    <img src={product.imageUrls[0]} alt={product.name} className="w-full h-full object-cover" />
                   </div>
                 )}
                 <div className="flex items-start justify-between">

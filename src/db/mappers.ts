@@ -310,7 +310,7 @@ export function toProduct(row: ProductRow): Product {
     stock: row.stock,
     sku: row.sku ?? null,
     barcode: row.barcode ?? null,
-    imageUrl: row.imageUrl ?? null,
+    imageUrls: Array.isArray(row.imageUrls) ? (row.imageUrls as string[]) : [],
     isActive: row.isActive,
     displayOrder: row.displayOrder,
     createdAt: row.createdAt.toISOString(),

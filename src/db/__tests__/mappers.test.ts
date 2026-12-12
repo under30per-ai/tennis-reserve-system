@@ -352,7 +352,7 @@ describe('toChatMessage', () => {
 });
 
 describe('toProduct', () => {
-  it('maps nullable fields to null', () => {
+  it('maps nullable fields to null and imageUrls to array', () => {
     const row = {
       id: 'p1',
       name: 'Racket',
@@ -362,7 +362,7 @@ describe('toProduct', () => {
       stock: 10,
       sku: null,
       barcode: null,
-      imageUrl: null,
+      imageUrls: [],
       isActive: true,
       displayOrder: 0,
       createdAt: d('2024-01-01T00:00:00Z'),
@@ -371,7 +371,27 @@ describe('toProduct', () => {
     const result = toProduct(row as never);
     expect(result.sku).toBeNull();
     expect(result.barcode).toBeNull();
-    expect(result.imageUrl).toBeNull();
+    expect(result.imageUrls).toEqual([]);
+  });
+
+  it('maps imageUrls with values', () => {
+    const row = {
+      id: 'p1',
+      name: 'Racket',
+      description: 'Good racket',
+      category: 'racket',
+      price: 25000,
+      stock: 10,
+      sku: null,
+      barcode: null,
+      imageUrls: ['https://example.com/img1.jpg', 'https://example.com/img2.jpg'],
+      isActive: true,
+      displayOrder: 0,
+      createdAt: d('2024-01-01T00:00:00Z'),
+      updatedAt: d('2024-01-01T00:00:00Z'),
+    };
+    const result = toProduct(row as never);
+    expect(result.imageUrls).toEqual(['https://example.com/img1.jpg', 'https://example.com/img2.jpg']);
   });
 });
 
