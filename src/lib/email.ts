@@ -3,7 +3,14 @@ import type { TrialStatus } from '@/domain/models';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const FROM_ADDRESS = 'Love-All <onboarding@resend.dev>';
+function getFromAddress() {
+  const env = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV;
+  if (env === 'production') return 'Love-All <noreply@l0ve-all.com>';
+  if (env === 'preview') return 'Love-All <noreply@l0ve-all.dev>';
+  return 'Love-All <onboarding@resend.dev>';
+}
+
+const FROM_ADDRESS = getFromAddress();
 
 function escapeHtml(str: string): string {
   return str
