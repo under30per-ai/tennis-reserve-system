@@ -3,11 +3,12 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { format, addWeeks, subWeeks, addMonths, subMonths, isSameMonth, isToday } from 'date-fns';
+import { useMemberData } from '@/contexts/MemberDataContext';
 import useLessonInstances from '@/hooks/useLessonInstances';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Tabs from '@/components/ui/Tabs';
-import { LevelBadge } from '@/components/ui/Badge';
+import Badge, { LevelBadge } from '@/components/ui/Badge';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { getWeekDays, getCalendarMonthDays, formatWeekRange } from '@/lib/calendar-utils';
 import { DAY_LABELS, LEVEL_COLORS } from '@/lib/constants';
@@ -17,8 +18,15 @@ import { LessonInstanceWithDetails } from '@/types';
 export default function CalendarPage() {
   const [view, setView] = useState<'weekly' | 'monthly'>('weekly');
   const [currentDate, setCurrentDate] = useState(new Date());
+  const { reservations } = useMemberData();
   const { getInstancesWithDetailsForDateRange } = useLessonInstances();
   const router = useRouter();
+
+  const reservedInstanceIds = useMemo(() => new Set(
+    reservations
+      .filter(r => r.status === 'confirmed' || r.status === 'waitlisted')
+      .map(r => r.lessonInstanceId)
+  ), [reservations]);
 
   const weekDays = useMemo(() => getWeekDays(currentDate), [currentDate]);
   const monthDays = useMemo(() => getCalendarMonthDays(currentDate), [currentDate]);
@@ -63,6 +71,8 @@ export default function CalendarPage() {
           <div className="space-y-4">
             {weekDays.map(day => {
               const dateStr = toISODateString(day);
+              const now = new Date();
+              const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
               const instances = instancesByDate[dateStr] ?? [];
               const today = isToday(day);
               return (
@@ -79,18 +89,23 @@ export default function CalendarPage() {
                   ) : (
                     <div className="ml-10 space-y-2">
                       {instances.map(inst => {
+                        const isPastTime = day < new Date(now.getFullYear(), now.getMonth(), now.getDate()) || (today && inst.startTime <= nowTime);
+                        const isReserved = reservedInstanceIds.has(inst.id);
+                        const disabled = isPastTime || isReserved;
                         const avail = getAvailabilityLabel(inst.availableSpots, inst.maxCapacity);
                         return (
-                          <Card key={inst.id} className="cursor-pointer hover:border-court-grass/50" onClick={() => router.push(`/reserve/${inst.id}`)}>
+                          <Card key={inst.id} className={disabled ? 'opacity-50' : 'cursor-pointer hover:border-court-grass/50'} onClick={disabled ? undefined : () => router.push(`/reserve/${inst.id}`)}>
                             <div className="flex items-start gap-2 md:gap-3">
                               <div className="text-center min-w-10 md:min-w-12 flex-shrink-0">
-                                <p className="text-sm md:text-base font-bold text-court-green">{inst.startTime}</p>
+                                <p className={`text-sm md:text-base font-bold ${disabled ? 'text-gray-400' : 'text-court-green'}`}>{inst.startTime}</p>
                                 <p className="text-xs text-gray-400">{inst.endTime}</p>
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 md:gap-2">
                                   <p className="text-sm md:text-base font-medium truncate md:truncate-none">{inst.lessonSlot.title}</p>
                                   <LevelBadge level={inst.lessonSlot.level} className="flex-shrink-0" />
+                                  {isPastTime && <Badge variant="default">終了</Badge>}
+                                  {isReserved && !isPastTime && <Badge variant="success">予約済み</Badge>}
                                 </div>
                                 <div className="flex items-center justify-between mt-1">
                                   <p className="text-xs md:text-sm text-gray-500 truncate">{inst.coach.name} / {inst.court.name}</p>
@@ -127,6 +142,8 @@ export default function CalendarPage() {
             ))}
             {monthDays.map((day, i) => {
               const dateStr = toISODateString(day);
+              const now = new Date();
+              const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
               const instances = instancesByDate[dateStr] ?? [];
               const inMonth = isSameMonth(day, currentDate);
               const today = isToday(day);
@@ -135,16 +152,23 @@ export default function CalendarPage() {
                   onClick={() => { setCurrentDate(day); setView('weekly'); }}>
                   <p className={`text-xs font-medium mb-1 ${today ? 'text-court-green font-bold' : 'text-gray-600'}`}>{format(day, 'd')}</p>
                   <div className="space-y-0.5">
-                    {instances.slice(0, 2).map(inst => (
-                      <div
-                        key={inst.id}
-                        className={`px-1 py-0.5 rounded text-[10px] leading-tight truncate ${LEVEL_COLORS[inst.lessonSlot.level].bg} ${LEVEL_COLORS[inst.lessonSlot.level].text}`}
-                        title={`${inst.startTime} ${inst.lessonSlot.title}`}
-                        onClick={(e) => { e.stopPropagation(); router.push(`/reserve/${inst.id}`); }}
-                      >
-                        {inst.startTime} {inst.lessonSlot.title}
-                      </div>
-                    ))}
+                    {instances.slice(0, 2).map(inst => {
+                      const isPastTime = day < new Date(now.getFullYear(), now.getMonth(), now.getDate()) || (today && inst.startTime <= nowTime);
+                      const isReserved = reservedInstanceIds.has(inst.id);
+                      const disabled = isPastTime || isReserved;
+                      return (
+                        <div
+                          key={inst.id}
+                          className={disabled
+                            ? 'px-1 py-0.5 rounded text-[10px] leading-tight truncate bg-gray-100 text-gray-400'
+                            : `px-1 py-0.5 rounded text-[10px] leading-tight truncate ${LEVEL_COLORS[inst.lessonSlot.level].bg} ${LEVEL_COLORS[inst.lessonSlot.level].text}`}
+                          title={`${inst.startTime} ${inst.lessonSlot.title}${isPastTime ? '（終了）' : isReserved ? '（予約済み）' : ''}`}
+                          onClick={(e) => { e.stopPropagation(); if (!disabled) router.push(`/reserve/${inst.id}`); }}
+                        >
+                          {inst.startTime} {inst.lessonSlot.title}
+                        </div>
+                      );
+                    })}
                     {instances.length > 2 && <p className="text-[9px] text-gray-400">+{instances.length - 2}</p>}
                   </div>
                 </div>

@@ -13,7 +13,7 @@ import { LevelBadge } from '@/components/ui/Badge';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import NetDivider from '@/components/tennis/NetDivider';
 import TennisBallIcon from '@/components/tennis/TennisBallIcon';
-import { formatDate, getAvailabilityLabel } from '@/lib/utils';
+import { formatDate, getAvailabilityLabel, getErrorMessage } from '@/lib/utils';
 import { DAY_LABELS } from '@/lib/constants';
 import { LessonInstanceWithDetails } from '@/types';
 
@@ -25,12 +25,16 @@ export default function ReserveConfirmPage() {
   const isTransferMode = !!fromInstanceId;
   const router = useRouter();
   const { user } = useAuth();
-  const { member, loading: memberLoading, refreshReservations } = useMemberData();
+  const { member, reservations, loading: memberLoading, refreshReservations } = useMemberData();
   const { getInstanceWithDetails, loading: instancesLoading } = useLessonInstances();
   const { makeReservation, transferReservation } = useReservations();
   const toast = useToast();
 
   const [instance, setInstance] = useState<LessonInstanceWithDetails | null>(null);
+
+  const alreadyReserved = reservations.some(
+    r => r.lessonInstanceId === instanceId && (r.status === 'confirmed' || r.status === 'waitlisted')
+  );
 
   useEffect(() => {
     getInstanceWithDetails(instanceId).then(inst => setInstance(inst));
@@ -43,8 +47,10 @@ export default function ReserveConfirmPage() {
   const avail = getAvailabilityLabel(instance.availableSpots, instance.maxCapacity);
   const isFull = instance.availableSpots <= 0;
   const dayOfWeek = new Date(instance.date).getDay();
-  const today = new Date().toISOString().slice(0, 10);
-  const isPast = instance.date < today;
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const isPast = instance.date < today || (instance.date === today && instance.startTime <= nowTime);
 
   const handleReserve = async () => {
     if (!user?.memberId) return;
@@ -65,7 +71,7 @@ export default function ReserveConfirmPage() {
         router.push('/reserve/complete');
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : (isTransferMode ? '振替に失敗しました' : '予約に失敗しました'));
+      toast.error(getErrorMessage(err, isTransferMode ? '振替に失敗しました' : '予約に失敗しました'));
     }
   };
 
@@ -125,7 +131,7 @@ export default function ReserveConfirmPage() {
         )}
 
         <div className="flex gap-3">
-          {isPast ? (
+          {isPast || (alreadyReserved && !isTransferMode) ? (
             <Button variant="ghost" className="flex-1" onClick={() => router.back()}>戻る</Button>
           ) : (
             <>
