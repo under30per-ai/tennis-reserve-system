@@ -3,8 +3,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { Notification } from '@/types';
 import {
-  getMyNotifications,
-  getUnreadCount,
+  getMyNotificationsWithCount,
   markAsRead as markAsReadAction,
   markAllAsRead as markAllAsReadAction,
 } from '@/app/actions/notifications';
@@ -15,14 +14,14 @@ export default function useNotifications() {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const [data, count] = await Promise.all([getMyNotifications(), getUnreadCount()]);
+    const { notifications: data, unreadCount: count } = await getMyNotificationsWithCount();
     setNotifications(data);
     setUnreadCount(count);
     setLoading(false);
   }, []);
 
   const refreshUnreadCount = useCallback(async () => {
-    const count = await getUnreadCount();
+    const { unreadCount: count } = await getMyNotificationsWithCount();
     setUnreadCount(count);
   }, []);
 
