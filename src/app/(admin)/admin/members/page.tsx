@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import useMembers from '@/hooks/useMembers';
 import useLessonRecords from '@/hooks/useLessonRecords';
 import useToast from '@/hooks/useToast';
+import { resendInvitation } from '@/app/actions/members';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -47,6 +48,20 @@ export default function MembersPage() {
     const q = search.toLowerCase();
     return members.filter(m => m.name.includes(q) || m.nameKana.includes(q) || m.email.includes(q));
   }, [members, search]);
+
+  const handleResendInvitation = async (memberId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const result = await resendInvitation(memberId);
+      if (result.success) {
+        toast.success('招待メールを再送しました');
+      } else {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error('招待メールの再送に失敗しました');
+    }
+  };
 
   const handleDelete = async () => {
     if (deleteTarget) {
@@ -108,9 +123,13 @@ export default function MembersPage() {
                     <TableCell><span className="text-sm">{MEMBERSHIP_LABELS[member.membershipType]}</span></TableCell>
                     <TableCell><span className="text-sm">{formatDate(member.joinDate)}</span></TableCell>
                     <TableCell>
-                      <Badge variant={member.isActive ? 'success' : 'error'}>
-                        {member.isActive ? 'アクティブ' : '休会中'}
-                      </Badge>
+                      {!member.isActive && member.inviteToken ? (
+                        <Badge variant="warning">招待中</Badge>
+                      ) : (
+                        <Badge variant={member.isActive ? 'success' : 'error'}>
+                          {member.isActive ? 'アクティブ' : '休会中'}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       {(() => {
@@ -124,9 +143,16 @@ export default function MembersPage() {
                       })()}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="danger" size="sm" onClick={(e) => { e.stopPropagation(); setDeleteTarget(member.id); }}>
-                        削除
-                      </Button>
+                      <div className="flex gap-2 justify-end">
+                        {!member.isActive && member.inviteToken && (
+                          <Button variant="secondary" size="sm" onClick={(e) => handleResendInvitation(member.id, e)}>
+                            招待再送
+                          </Button>
+                        )}
+                        <Button variant="danger" size="sm" onClick={(e) => { e.stopPropagation(); setDeleteTarget(member.id); }}>
+                          削除
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -155,9 +181,13 @@ export default function MembersPage() {
                       </div>
                     </div>
                   </div>
-                  <Badge variant={member.isActive ? 'success' : 'error'}>
-                    {member.isActive ? 'アクティブ' : '休会中'}
-                  </Badge>
+                  {!member.isActive && member.inviteToken ? (
+                    <Badge variant="warning">招待中</Badge>
+                  ) : (
+                    <Badge variant={member.isActive ? 'success' : 'error'}>
+                      {member.isActive ? 'アクティブ' : '休会中'}
+                    </Badge>
+                  )}
                 </div>
               </Card>
             ))}

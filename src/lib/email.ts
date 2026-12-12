@@ -21,12 +21,27 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export async function sendVerificationCode(email: string, code: string) {
+function getBaseUrl(): string {
+  const env = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV;
+  if (env === 'production') return 'https://l0ve-all.com';
+  if (env === 'preview') return 'https://l0ve-all.dev';
+  return 'http://localhost:3000';
+}
+
+export async function sendInvitationEmail(email: string, name: string, inviteToken: string) {
+  const inviteUrl = `${getBaseUrl()}/invite/${inviteToken}`;
   await resend.emails.send({
     from: FROM_ADDRESS,
     to: email,
-    subject: '【Love-All】会員登録の確認コード',
-    html: `<p>確認コード: <strong>${escapeHtml(code)}</strong></p><p>このコードは10分間有効です。</p>`,
+    subject: '【Love-All】会員登録のご案内',
+    html: `
+      <p>${escapeHtml(name)} 様</p>
+      <p>Love-All テニススクールへようこそ。</p>
+      <p>以下のリンクからパスワードを設定して、会員登録を完了してください。</p>
+      <p><a href="${escapeHtml(inviteUrl)}">${escapeHtml(inviteUrl)}</a></p>
+      <p>このリンクの有効期限は1週間です。</p>
+      <p>※ 心当たりのない場合は、このメールを無視してください。</p>
+    `,
   });
 }
 

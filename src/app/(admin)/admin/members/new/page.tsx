@@ -21,7 +21,6 @@ export default function NewMemberPage() {
     name: '', nameKana: '', email: '', phone: '',
     level: 'beginner' as LessonLevel,
     membershipType: 'regular' as MembershipType,
-    password: 'password',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -34,7 +33,7 @@ export default function NewMemberPage() {
         notes: '',
         remainingTransfers: 3,
       });
-      toast.success('会員を追加しました');
+      toast.success('招待メールを送信しました');
       router.push('/admin/members');
     } catch {
       toast.error('会員の追加に失敗しました');
@@ -60,9 +59,8 @@ export default function NewMemberPage() {
             <Select label="レベル" value={form.level} onChange={e => setForm(f => ({ ...f, level: e.target.value as LessonLevel }))} options={Object.entries(LEVEL_LABELS).map(([v, l]) => ({ value: v, label: l }))} />
             <Select label="会員種別" value={form.membershipType} onChange={e => setForm(f => ({ ...f, membershipType: e.target.value as MembershipType }))} options={Object.entries(MEMBERSHIP_LABELS).map(([v, l]) => ({ value: v, label: l }))} />
           </div>
-          <Input label="パスワード" type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required />
           <div className="flex gap-3 pt-2">
-            <Button type="submit">追加</Button>
+            <Button type="submit">招待メールを送信</Button>
             <Button variant="ghost" type="button" onClick={() => router.back()}>キャンセル</Button>
           </div>
         </form>

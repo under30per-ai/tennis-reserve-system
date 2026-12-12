@@ -1,14 +1,14 @@
 'use server';
 
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { db } from '@/db';
-import { members, emailVerifications, chatMessages } from '@/db/schema';
+import { members, chatMessages } from '@/db/schema';
 import { toMember } from '@/db/mappers';
-import { eq, or, ilike, and, gt, inArray } from 'drizzle-orm';
+import { eq, or, ilike, inArray } from 'drizzle-orm';
 import type { Member, LessonLevel } from '@/domain/models';
 import { getRandomAvatarColor } from '@/lib/utils';
-import { sendVerificationCode } from '@/lib/email';
-import { validateEmail, validateRequired, validatePhone, validatePassword } from '@/lib/validators';
+import { sendInvitationEmail } from '@/lib/email';
+import { validatePassword } from '@/lib/validators';
 import { hashPassword } from '@/lib/password';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { writeAuditLog } from '@/lib/audit-log';
@@ -16,8 +16,6 @@ import { requireAdmin, requireAuth } from '@/app/actions/auth';
 import { withAdminWrite } from '@/app/actions/admin-guard';
 import { buildPartialUpdate } from '@/lib/db-utils';
 import { unstable_cache, revalidateTag } from 'next/cache';
-
-const MAX_OTP_ATTEMPTS = 5;
 
 export async function getMembers(): Promise<Member[]> {
   await requireAdmin();
@@ -65,7 +63,11 @@ async function getMemberByEmailInternal(email: string): Promise<Member | null> {
 
 // Internal helper — not exported as a server action
 async function createMemberInternal(
-  data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor'> & { password: string }
+  data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor' | 'inviteToken' | 'inviteExpiresAt'> & {
+    password?: string | null;
+    inviteToken?: string | null;
+    inviteExpiresAt?: Date | null;
+  }
 ): Promise<Member> {
   const rows = await db
     .insert(members)
@@ -79,7 +81,9 @@ async function createMemberInternal(
       joinDate: data.joinDate,
       isActive: data.isActive,
       notes: data.notes,
-      password: data.password,
+      password: data.password ?? null,
+      inviteToken: data.inviteToken ?? null,
+      inviteExpiresAt: data.inviteExpiresAt ?? null,
       avatarColor: getRandomAvatarColor(),
       remainingTransfers: data.remainingTransfers,
     })
@@ -88,11 +92,24 @@ async function createMemberInternal(
 }
 
 export async function createMember(
-  data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor'> & { password: string }
+  data: Omit<Member, 'id' | 'createdAt' | 'updatedAt' | 'avatarColor' | 'inviteToken' | 'inviteExpiresAt'>
 ): Promise<Member> {
   return withAdminWrite(async () => {
-    const member = await createMemberInternal(data);
-    await writeAuditLog({ actorId: 'admin', action: 'create', targetType: 'member', targetId: member.id, details: `会員作成: ${data.name}` });
+    const inviteToken = randomBytes(32).toString('hex');
+    const inviteExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    const member = await createMemberInternal({
+      ...data,
+      isActive: false,
+      password: null,
+      inviteToken,
+      inviteExpiresAt,
+    });
+
+    await writeAuditLog({ actorId: 'admin', action: 'create', targetType: 'member', targetId: member.id, details: `会員作成（招待）: ${data.name}` });
+
+    await sendInvitationEmail(data.email, data.name, inviteToken);
+
     return member;
   });
 }
@@ -147,179 +164,96 @@ export async function searchMembers(query: string): Promise<Member[]> {
   return rows.map(toMember);
 }
 
-export async function registerMember(data: {
-  name: string;
-  nameKana: string;
-  email: string;
-  phone: string;
-  password: string;
-}): Promise<{ success: true; email: string } | { success: false; error: string }> {
-  // Rate limit: 5 attempts per hour per email
-  const rl = await checkRateLimit(data.email, 'register', 5, 60 * 60 * 1000);
+export async function getInvitation(token: string): Promise<
+  { success: true; member: Pick<Member, 'name' | 'email' | 'level' | 'membershipType'> } |
+  { success: false; error: string }
+> {
+  const rows = await db.select().from(members).where(eq(members.inviteToken, token));
+  if (rows.length === 0) {
+    return { success: false, error: '招待リンクが無効です。' };
+  }
+  const row = rows[0];
+  if (!row.inviteExpiresAt || new Date() > row.inviteExpiresAt) {
+    return { success: false, error: '招待リンクの有効期限が切れています。管理者にお問い合わせください。' };
+  }
+  return {
+    success: true,
+    member: {
+      name: row.name,
+      email: row.email,
+      level: row.level as LessonLevel,
+      membershipType: row.membershipType as Member['membershipType'],
+    },
+  };
+}
+
+export async function acceptInvitation(
+  token: string,
+  password: string
+): Promise<{ success: true } | { success: false; error: string }> {
+  // Rate limit: 10 attempts per 15 minutes per token
+  const rl = await checkRateLimit(token, 'acceptInvitation', 10, 15 * 60 * 1000);
   if (!rl.allowed) {
     const minutes = Math.ceil(rl.retryAfterMs / 60000);
-    return { success: false, error: `登録試行回数が上限に達しました。${minutes}分後に再度お試しください。` };
+    return { success: false, error: `試行回数が上限に達しました。${minutes}分後に再度お試しください。` };
   }
 
-  // Server-side validation
-  const nameError = validateRequired(data.name, '氏名');
-  if (nameError) return { success: false, error: nameError };
-
-  const nameKanaError = validateRequired(data.nameKana, 'フリガナ');
-  if (nameKanaError) return { success: false, error: nameKanaError };
-
-  const emailError = validateEmail(data.email);
-  if (emailError) return { success: false, error: emailError };
-
-  const phoneError = validatePhone(data.phone);
-  if (phoneError) return { success: false, error: phoneError };
-
-  const passwordError = validatePassword(data.password);
+  const passwordError = validatePassword(password);
   if (passwordError) return { success: false, error: passwordError };
 
-  const existing = await getMemberByEmailInternal(data.email);
-  if (existing) {
-    // 登録済みでも同じレスポンスを返し、メール列挙攻撃を防止する
-    return { success: true, email: data.email };
+  const rows = await db.select().from(members).where(eq(members.inviteToken, token));
+  if (rows.length === 0) {
+    return { success: false, error: '招待リンクが無効です。' };
+  }
+  const row = rows[0];
+  if (!row.inviteExpiresAt || new Date() > row.inviteExpiresAt) {
+    return { success: false, error: '招待リンクの有効期限が切れています。管理者にお問い合わせください。' };
   }
 
-  const code = String(randomInt(100000, 999999));
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-  // Hash the password before storing in the verification table
-  const hashedPassword = await hashPassword(data.password);
-
-  // 既存レコード削除→新規挿入を順次実行（neon-httpはトランザクション非対応）
-  await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-  await db.insert(emailVerifications).values({
-    email: data.email,
-    code,
-    name: data.name,
-    nameKana: data.nameKana,
-    phone: data.phone,
-    password: hashedPassword,
-    expiresAt,
-  });
-
-  try {
-    await sendVerificationCode(data.email, code);
-  } catch {
-    // メール送信失敗時は仮登録レコードを削除
-    await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-    return { success: false, error: 'メール送信に失敗しました。しばらく経ってから再度お試しください。' };
-  }
-
-  return { success: true, email: data.email };
-}
-
-export async function verifyEmail(data: {
-  email: string;
-  code: string;
-}): Promise<{ success: true; member: Member } | { success: false; error: string }> {
-  // Rate limit: 10 attempts per 15 minutes per email
-  const rl = await checkRateLimit(data.email, 'verifyEmail', 10, 15 * 60 * 1000);
-  if (!rl.allowed) {
-    const minutes = Math.ceil(rl.retryAfterMs / 60000);
-    return { success: false, error: `認証コードの試行回数が上限に達しました。${minutes}分後に再度お試しください。` };
-  }
-
-  // Check attempt count first
-  const existing = await db
-    .select()
-    .from(emailVerifications)
-    .where(eq(emailVerifications.email, data.email));
-
-  if (existing.length === 0) {
-    return { success: false, error: '認証コードが正しくありません。' };
-  }
-
-  const verification = existing[0];
-
-  if (verification.attempts >= MAX_OTP_ATTEMPTS) {
-    // Delete the verification to force re-registration
-    await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-    return { success: false, error: '認証コードの試行回数上限に達しました。最初から登録し直してください。' };
-  }
-
-  // Check expiration
-  if (new Date() > verification.expiresAt) {
-    return { success: false, error: '認証コードの有効期限が切れています。再送してください。' };
-  }
-
-  // Increment attempt count before checking the code
+  const hashedPassword = await hashPassword(password);
   await db
-    .update(emailVerifications)
-    .set({ attempts: verification.attempts + 1 })
-    .where(eq(emailVerifications.id, verification.id));
+    .update(members)
+    .set({
+      password: hashedPassword,
+      inviteToken: null,
+      inviteExpiresAt: null,
+      isActive: true,
+      updatedAt: new Date(),
+    })
+    .where(eq(members.id, row.id));
 
-  // Timing-safe comparison to prevent timing attacks on OTP
-  if (data.code.length !== verification.code.length) {
-    return { success: false, error: '認証コードが正しくありません。' };
-  }
-  const codeBuf = Buffer.from(verification.code);
-  const inputBuf = Buffer.from(data.code);
-  if (!timingSafeEqual(codeBuf, inputBuf)) {
-    return { success: false, error: '認証コードが正しくありません。' };
-  }
-
-  // Check if email was registered while verifying
-  const existingMember = await getMemberByEmailInternal(data.email);
-  if (existingMember) {
-    await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-    return { success: false, error: 'このメールアドレスは既に登録されています' };
-  }
-
-  const today = new Date().toISOString().slice(0, 10);
-  const member = await createMemberInternal({
-    name: verification.name,
-    nameKana: verification.nameKana,
-    email: verification.email,
-    phone: verification.phone,
-    password: verification.password, // Already hashed during registration
-    level: 'beginner',
-    membershipType: 'regular',
-    joinDate: today,
-    isActive: true,
-    notes: '',
-    remainingTransfers: 3,
-  });
-
-  // Clean up verification record
-  await db.delete(emailVerifications).where(eq(emailVerifications.email, data.email));
-
-  return { success: true, member };
-}
-
-export async function resendVerificationCode(email: string): Promise<{ success: true } | { success: false; error: string }> {
-  // Rate limit: 3 attempts per hour per email
-  const rl = await checkRateLimit(email, 'resendVerificationCode', 3, 60 * 60 * 1000);
-  if (!rl.allowed) {
-    const minutes = Math.ceil(rl.retryAfterMs / 60000);
-    return { success: false, error: `再送回数が上限に達しました。${minutes}分後に再度お試しください。` };
-  }
-
-  const existing = await db
-    .select()
-    .from(emailVerifications)
-    .where(eq(emailVerifications.email, email));
-
-  if (existing.length === 0) {
-    return { success: false, error: '仮登録データが見つかりません。最初から登録し直してください。' };
-  }
-
-  const verification = existing[0];
-  const code = String(randomInt(100000, 999999));
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-  // UPDATE instead of DELETE+INSERT to preserve the attempts counter
-  await db
-    .update(emailVerifications)
-    .set({ code, expiresAt })
-    .where(eq(emailVerifications.id, verification.id));
-
-  await sendVerificationCode(email, code);
+  revalidateTag(`member:${row.id}`, 'max');
+  await writeAuditLog({ actorId: row.id, action: 'accept_invitation', targetType: 'member', targetId: row.id, details: '招待承諾・パスワード設定完了' });
 
   return { success: true };
+}
+
+export async function resendInvitation(memberId: string): Promise<{ success: true } | { success: false; error: string }> {
+  return withAdminWrite(async () => {
+    const rows = await db.select().from(members).where(eq(members.id, memberId));
+    if (rows.length === 0) {
+      return { success: false, error: '会員が見つかりません。' };
+    }
+    const row = rows[0];
+    if (row.password !== null) {
+      return { success: false, error: 'この会員は既にパスワードを設定済みです。' };
+    }
+
+    const inviteToken = randomBytes(32).toString('hex');
+    const inviteExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await db
+      .update(members)
+      .set({ inviteToken, inviteExpiresAt, updatedAt: new Date() })
+      .where(eq(members.id, memberId));
+
+    revalidateTag(`member:${memberId}`, 'max');
+
+    await sendInvitationEmail(row.email, row.name, inviteToken);
+    await writeAuditLog({ actorId: 'admin', action: 'resend_invitation', targetType: 'member', targetId: memberId, details: `招待再送: ${row.name}` });
+
+    return { success: true };
+  });
 }
 
 export async function getMembersByLevel(level: LessonLevel): Promise<Member[]> {

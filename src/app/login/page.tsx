@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import useAuth from '@/hooks/useAuth';
 import useToast from '@/hooks/useToast';
 import Input from '@/components/ui/Input';
@@ -101,12 +100,6 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'ログイン中...' : 'ログイン'}
             </Button>
-
-            <div className="text-center">
-              <Link href="/register" className="text-sm text-court-green hover:underline">
-                新規会員登録はこちら
-              </Link>
-            </div>
 
           </form>
         </div>
