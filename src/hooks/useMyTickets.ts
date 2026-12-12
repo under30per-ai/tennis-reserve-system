@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from 'react';
 import type { MemberTicketWithType, TicketUsage } from '@/types';
 import {
   getMyTickets,
-  useTicket as useTicketAction,
+  useTicket as consumeTicketAction,
   getTicketUsageHistory,
 } from '@/app/actions/tickets';
 
@@ -24,7 +24,7 @@ export default function useMyTickets() {
 
   const useTicket = useCallback(
     async (memberTicketId: string, reservationId: string) => {
-      const result = await useTicketAction(memberTicketId, reservationId);
+      const result = await consumeTicketAction(memberTicketId, reservationId);
       await refresh();
       return result;
     },
