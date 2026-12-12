@@ -9,8 +9,10 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
 import Select from '@/components/ui/Select';
+import ImageUpload from '@/components/ui/ImageUpload';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { PRODUCT_CATEGORY_LABELS } from '@/lib/constants';
+import { uploadImage, removeImage } from '@/app/actions/shop';
 import type { ProductCategory } from '@/types';
 
 const categoryOptions = (Object.entries(PRODUCT_CATEGORY_LABELS) as [ProductCategory, string][]).map(
@@ -25,6 +27,10 @@ export default function EditProductPage() {
   const productId = params.productId as string;
 
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
+  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -33,7 +39,6 @@ export default function EditProductPage() {
     stock: '',
     sku: '',
     barcode: '',
-    imageUrl: '',
     displayOrder: '0',
     isActive: true,
   });
@@ -46,6 +51,7 @@ export default function EditProductPage() {
         router.push('/admin/shop');
         return;
       }
+      setCurrentImageUrl(product.imageUrl);
       setForm({
         name: product.name,
         description: product.description,
@@ -54,7 +60,6 @@ export default function EditProductPage() {
         stock: String(product.stock),
         sku: product.sku ?? '',
         barcode: product.barcode ?? '',
-        imageUrl: product.imageUrl ?? '',
         displayOrder: String(product.displayOrder),
         isActive: product.isActive,
       });
@@ -64,7 +69,17 @@ export default function EditProductPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
+      let imageUrl: string | null | undefined;
+      if (selectedFile) {
+        const fd = new FormData();
+        fd.append('file', selectedFile);
+        imageUrl = await uploadImage(fd);
+      } else if (imageRemoved) {
+        imageUrl = null;
+      }
+
       await updateProduct(productId, {
         name: form.name,
         description: form.description,
@@ -73,7 +88,7 @@ export default function EditProductPage() {
         stock: parseInt(form.stock),
         sku: form.sku || null,
         barcode: form.barcode || null,
-        imageUrl: form.imageUrl || null,
+        ...(imageUrl !== undefined && { imageUrl }),
         displayOrder: parseInt(form.displayOrder) || 0,
         isActive: form.isActive,
       });
@@ -81,6 +96,8 @@ export default function EditProductPage() {
       router.push('/admin/shop');
     } catch {
       toast.error('商品の更新に失敗しました');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -109,14 +126,24 @@ export default function EditProductPage() {
             <Input label="SKU" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} />
             <Input label="バーコード" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
           </div>
-          <Input label="画像URL" value={form.imageUrl} onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))} />
+          <ImageUpload
+            currentImageUrl={imageRemoved ? null : currentImageUrl}
+            onFileSelect={(file) => {
+              setSelectedFile(file);
+              if (file) setImageRemoved(false);
+            }}
+            onRemove={() => {
+              setImageRemoved(true);
+              if (currentImageUrl) removeImage(currentImageUrl).catch(() => {});
+            }}
+          />
           <Input label="表示順" type="number" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: e.target.value }))} />
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300" />
             <span className="text-sm text-net-gray">公開する</span>
           </label>
           <div className="flex gap-3 pt-2">
-            <Button type="submit">更新</Button>
+            <Button type="submit" disabled={submitting}>{submitting ? 'アップロード中...' : '更新'}</Button>
             <Button variant="ghost" type="button" onClick={() => router.back()}>キャンセル</Button>
           </div>
         </form>

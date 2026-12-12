@@ -18,6 +18,7 @@
     "db:migrate-passwords": "npx tsx scripts/migrate-passwords.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@neon/config": "^1.14.18",
     "@neon/env": "^2.1.21",
     "@neondatabase/serverless": "^1.2.2",
