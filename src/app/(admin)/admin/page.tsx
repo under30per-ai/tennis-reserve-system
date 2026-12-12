@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import useDashboardStats from '@/hooks/useDashboardStats';
+import useAdminChatUnread from '@/hooks/useAdminChatUnread';
 import Card, { CardTitle } from '@/components/ui/Card';
 import { LevelBadge } from '@/components/ui/Badge';
 import Badge from '@/components/ui/Badge';
@@ -17,6 +18,7 @@ import { formatDate } from '@/lib/utils';
 export default function AdminDashboardPage() {
   const router = useRouter();
   const { stats, loading } = useDashboardStats();
+  const { unreadCount: chatUnread } = useAdminChatUnread();
 
   const maxTrend = useMemo(() => {
     if (!stats) return 1;
@@ -28,7 +30,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow" onClick={() => router.push('/admin/schedule')}>
           <div className="w-12 h-12 rounded-full bg-court-light flex items-center justify-center flex-shrink-0">
             <TennisBallIcon size={28} />
@@ -63,6 +65,20 @@ export default function AdminDashboardPage() {
           <div>
             <p className="text-2xl font-bold text-net-dark">{stats.todayReservationCount}</p>
             <p className="text-xs text-gray-500">本日の予約 ({stats.reservationRate}%)</p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-4 cursor-pointer hover:shadow-md transition-shadow" onClick={() => router.push('/admin/chat')}>
+          <div className="relative w-12 h-12 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+            <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+            {chatUnread > 0 && (
+              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                {chatUnread > 99 ? '99+' : chatUnread}
+              </span>
+            )}
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-net-dark">{chatUnread}</p>
+            <p className="text-xs text-gray-500">未読メッセージ</p>
           </div>
         </Card>
       </div>

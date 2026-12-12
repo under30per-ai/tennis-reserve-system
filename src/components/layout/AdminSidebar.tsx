@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import TennisBallIcon from '@/components/tennis/TennisBallIcon';
 import useAuth from '@/hooks/useAuth';
+import useAdminChatUnread from '@/hooks/useAdminChatUnread';
 
 const menuItems = [
   { href: '/admin', label: 'ダッシュボード', icon: 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z', exact: true },
@@ -26,6 +27,7 @@ export default function AdminSidebar() {
   const router = useRouter();
   const { logout } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { unreadCount: chatUnread } = useAdminChatUnread();
 
   const handleLogout = () => {
     logout();
@@ -100,7 +102,12 @@ export default function AdminSidebar() {
                 <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
                 </svg>
-                <span>{item.label}</span>
+                <span className="flex-1">{item.label}</span>
+                {item.href === '/admin/chat' && chatUnread > 0 && (
+                  <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                    {chatUnread > 99 ? '99+' : chatUnread}
+                  </span>
+                )}
               </Link>
             );
           })}
