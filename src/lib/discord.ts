@@ -1,10 +1,13 @@
 const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
 
 const SENSITIVE_PATH_RE = /\/(invite|reset-password)\/[A-Za-z0-9._~-]+/g;
+const QUERY_STRING_RE = /\?[^\s'")}\]]+/g;
 
-/** URLやメッセージ中のトークンを除去する */
+/** URLやメッセージ中のトークン・クエリパラメータを除去する */
 export function redact(text: string): string {
-  return text.replace(SENSITIVE_PATH_RE, '/$1/[REDACTED]');
+  return text
+    .replace(SENSITIVE_PATH_RE, '/$1/[REDACTED]')
+    .replace(QUERY_STRING_RE, '?[REDACTED]');
 }
 
 type Severity = 'error' | 'warn' | 'info';
