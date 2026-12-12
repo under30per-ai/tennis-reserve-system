@@ -7,30 +7,29 @@ import { eq, and, desc, count } from 'drizzle-orm';
 import type { Notification } from '@/domain/models';
 import { requireAuth } from '@/app/actions/auth';
 
-export async function getMyNotifications(): Promise<Notification[]> {
+export async function getMyNotificationsWithCount(): Promise<{ notifications: Notification[]; unreadCount: number }> {
   const user = await requireAuth();
-  if (!user.memberId) return [];
+  if (!user.memberId) return { notifications: [], unreadCount: 0 };
   const rows = await db
     .select()
     .from(notifications)
     .where(eq(notifications.memberId, user.memberId))
     .orderBy(desc(notifications.createdAt));
-  return rows.map(toNotification);
+  const all = rows.map(toNotification);
+  return {
+    notifications: all,
+    unreadCount: all.filter(n => !n.isRead).length,
+  };
+}
+
+export async function getMyNotifications(): Promise<Notification[]> {
+  const { notifications: data } = await getMyNotificationsWithCount();
+  return data;
 }
 
 export async function getUnreadCount(): Promise<number> {
-  const user = await requireAuth();
-  if (!user.memberId) return 0;
-  const rows = await db
-    .select({ value: count() })
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.memberId, user.memberId),
-        eq(notifications.isRead, false)
-      )
-    );
-  return rows[0]?.value ?? 0;
+  const { unreadCount } = await getMyNotificationsWithCount();
+  return unreadCount;
 }
 
 export async function markAsRead(notificationId: string): Promise<void> {

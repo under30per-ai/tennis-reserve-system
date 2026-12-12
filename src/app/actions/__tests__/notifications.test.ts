@@ -10,7 +10,7 @@ const mockDb = { select: vi.fn(), insert: vi.fn(), update: vi.fn(), delete: vi.f
 vi.mock('@/db', () => ({ db: mockDb }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 9 }) }));
 
-const { getMyNotifications, getUnreadCount, markAsRead, markAllAsRead } = await import('@/app/actions/notifications');
+const { getMyNotifications, getMyNotificationsWithCount, getUnreadCount, markAsRead, markAllAsRead } = await import('@/app/actions/notifications');
 
 beforeEach(() => { mockCookieStore._store.clear(); vi.clearAllMocks(); });
 
@@ -42,7 +42,12 @@ describe('getUnreadCount', () => {
   });
   it('returns count for member', async () => {
     setAuthenticatedUser(mockCookieStore, MEMBER_USER);
-    mockDb.select.mockReturnValue(createChainMock([{ value: 3 }]));
+    mockDb.select.mockReturnValue(createChainMock([
+      notificationRow({ id: 'n1', isRead: false }),
+      notificationRow({ id: 'n2', isRead: false }),
+      notificationRow({ id: 'n3', isRead: false }),
+      notificationRow({ id: 'n4', isRead: true }),
+    ]));
     expect(await getUnreadCount()).toBe(3);
   });
 });
