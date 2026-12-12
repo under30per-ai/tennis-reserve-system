@@ -1,5 +1,6 @@
 import { db } from '@/db';
 import { auditLogs } from '@/db/schema';
+import { notifyDiscord } from '@/lib/discord';
 
 /**
  * Record an audit log entry for admin operations.
@@ -20,7 +21,15 @@ export async function writeAuditLog(params: {
       targetId: params.targetId ?? null,
       details: params.details ?? '',
     });
-  } catch {
-    // 監査ログの書き込み失敗は本体操作に影響させない
+  } catch (err) {
+    notifyDiscord({
+      title: '監査ログ書き込み失敗',
+      description: err instanceof Error ? err.message : String(err),
+      severity: 'warn',
+      fields: [
+        { name: 'Action', value: params.action, inline: true },
+        { name: 'TargetType', value: params.targetType, inline: true },
+      ],
+    });
   }
 }
