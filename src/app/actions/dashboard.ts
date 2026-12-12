@@ -25,11 +25,12 @@ import type {
   ReservationWithDetails,
 } from '@/domain/models';
 import { requireAdmin } from '@/app/actions/auth';
+import { unstable_cache } from 'next/cache';
 
-export async function getDashboardStats(): Promise<DashboardStats> {
-  await requireAdmin();
-  const today = format(new Date(), 'yyyy-MM-dd');
-  const weekStart = format(subDays(new Date(), 6), 'yyyy-MM-dd');
+const fetchDashboardStats = unstable_cache(
+  async (): Promise<DashboardStats> => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const weekStart = format(subDays(new Date(), 6), 'yyyy-MM-dd');
 
   // 1. Today's instances with slot/coach/court via JOIN (1 query)
   // 2. Active member/coach counts (2 queries)
@@ -167,4 +168,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     recentReservations,
     weeklyTrend,
   };
+  },
+  ['dashboard-stats'],
+  { revalidate: 30 }
+);
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+  await requireAdmin();
+  return fetchDashboardStats();
 }
