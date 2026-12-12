@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
 import type { TrialStatus } from '@/domain/models';
-import { notifyDiscord, redact } from '@/lib/discord';
+import { notifyDiscord } from '@/lib/discord';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -48,7 +48,7 @@ export async function sendInvitationEmail(email: string, name: string, inviteTok
   } catch (err) {
     notifyDiscord({
       title: 'メール送信失敗: 招待メール',
-      description: redact(err instanceof Error ? err.message : String(err)),
+      description: err instanceof Error ? err.message : String(err),
       severity: 'error',
       fields: [{ name: '宛先', value: email, inline: true }],
     });

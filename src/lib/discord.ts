@@ -21,6 +21,11 @@ export function notifyDiscord(params: {
   const env = process.env.NEXT_PUBLIC_VERCEL_ENV ?? 'development';
   const icon = params.severity === 'warn' ? '🟡' : params.severity === 'info' ? 'ℹ️' : '🔴';
 
+  const safeFields = (params.fields ?? []).map((f) => ({
+    ...f,
+    value: redact(f.value),
+  }));
+
   fetch(WEBHOOK_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -28,11 +33,11 @@ export function notifyDiscord(params: {
       embeds: [
         {
           title: `${icon} ${params.title}`,
-          description: params.description.slice(0, 2000),
+          description: redact(params.description).slice(0, 2000),
           color,
           fields: [
             { name: 'Environment', value: env, inline: true },
-            ...(params.fields ?? []),
+            ...safeFields,
           ],
           timestamp: new Date().toISOString(),
         },

@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { notifyDiscord, redact } from "@/lib/discord";
+import { notifyDiscord } from "@/lib/discord";
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -9,12 +9,11 @@ Sentry.init({
     const error = hint?.originalException;
     notifyDiscord({
       title: "Server Error",
-      description: redact(
+      description:
         error instanceof Error ? error.message : String(error ?? "Unknown error"),
-      ),
       severity: "error",
       fields: [
-        { name: "URL", value: redact(event.request?.url ?? "N/A"), inline: true },
+        { name: "URL", value: event.request?.url ?? "N/A", inline: true },
       ],
     });
     return event;
