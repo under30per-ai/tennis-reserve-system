@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import useProducts from '@/hooks/useProducts';
 import useToast from '@/hooks/useToast';
@@ -12,7 +12,7 @@ import Select from '@/components/ui/Select';
 import ImageUpload from '@/components/ui/ImageUpload';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { PRODUCT_CATEGORY_LABELS } from '@/lib/constants';
-import { uploadImage, removeImage } from '@/app/actions/shop';
+import { uploadImage } from '@/app/actions/shop';
 import type { ProductCategory } from '@/types';
 
 const categoryOptions = (Object.entries(PRODUCT_CATEGORY_LABELS) as [ProductCategory, string][]).map(
@@ -28,9 +28,9 @@ export default function EditProductPage() {
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [imageRemoved, setImageRemoved] = useState(false);
-  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [existingUrls, setExistingUrls] = useState<string[]>([]);
+  const [currentImageUrls, setCurrentImageUrls] = useState<string[]>([]);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -51,7 +51,8 @@ export default function EditProductPage() {
         router.push('/admin/shop');
         return;
       }
-      setCurrentImageUrl(product.imageUrl);
+      setCurrentImageUrls(product.imageUrls);
+      setExistingUrls(product.imageUrls);
       setForm({
         name: product.name,
         description: product.description,
@@ -67,18 +68,25 @@ export default function EditProductPage() {
     })();
   }, [productId, getProduct, router, toast]);
 
+  const handleImagesChange = useCallback((files: File[], urls: string[]) => {
+    setNewFiles(files);
+    setExistingUrls(urls);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      let imageUrl: string | null | undefined;
-      if (selectedFile) {
+      // Upload new files
+      const uploadedUrls: string[] = [];
+      for (const file of newFiles) {
         const fd = new FormData();
-        fd.append('file', selectedFile);
-        imageUrl = await uploadImage(fd);
-      } else if (imageRemoved) {
-        imageUrl = null;
+        fd.append('file', file);
+        const url = await uploadImage(fd);
+        uploadedUrls.push(url);
       }
+
+      const imageUrls = [...existingUrls, ...uploadedUrls];
 
       await updateProduct(productId, {
         name: form.name,
@@ -88,7 +96,7 @@ export default function EditProductPage() {
         stock: parseInt(form.stock),
         sku: form.sku || null,
         barcode: form.barcode || null,
-        ...(imageUrl !== undefined && { imageUrl }),
+        imageUrls,
         displayOrder: parseInt(form.displayOrder) || 0,
         isActive: form.isActive,
       });
@@ -127,15 +135,8 @@ export default function EditProductPage() {
             <Input label="バーコード" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
           </div>
           <ImageUpload
-            currentImageUrl={imageRemoved ? null : currentImageUrl}
-            onFileSelect={(file) => {
-              setSelectedFile(file);
-              if (file) setImageRemoved(false);
-            }}
-            onRemove={() => {
-              setImageRemoved(true);
-              if (currentImageUrl) removeImage(currentImageUrl).catch(() => {});
-            }}
+            currentImageUrls={currentImageUrls}
+            onImagesChange={handleImagesChange}
           />
           <Input label="表示順" type="number" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: e.target.value }))} />
           <label className="flex items-center gap-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import useProducts from '@/hooks/useProducts';
 import useToast from '@/hooks/useToast';
@@ -22,7 +22,7 @@ export default function NewProductPage() {
   const { addProduct } = useProducts({ eagerLoad: false });
   const toast = useToast();
   const router = useRouter();
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -35,15 +35,20 @@ export default function NewProductPage() {
     displayOrder: '0',
   });
 
+  const handleImagesChange = useCallback((files: File[], _existingUrls: string[]) => {
+    setSelectedFiles(files);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      let imageUrl: string | undefined;
-      if (selectedFile) {
+      const imageUrls: string[] = [];
+      for (const file of selectedFiles) {
         const fd = new FormData();
-        fd.append('file', selectedFile);
-        imageUrl = await uploadImage(fd);
+        fd.append('file', file);
+        const url = await uploadImage(fd);
+        imageUrls.push(url);
       }
       await addProduct({
         name: form.name,
@@ -53,7 +58,7 @@ export default function NewProductPage() {
         stock: parseInt(form.stock),
         sku: form.sku || undefined,
         barcode: form.barcode || undefined,
-        imageUrl,
+        imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
         displayOrder: parseInt(form.displayOrder) || 0,
       });
       toast.success('商品を追加しました');
@@ -87,7 +92,7 @@ export default function NewProductPage() {
             <Input label="SKU" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} />
             <Input label="バーコード" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
           </div>
-          <ImageUpload onFileSelect={setSelectedFile} />
+          <ImageUpload onImagesChange={handleImagesChange} />
           <Input label="表示順" type="number" value={form.displayOrder} onChange={(e) => setForm((f) => ({ ...f, displayOrder: e.target.value }))} />
           <div className="flex gap-3 pt-2">
             <Button type="submit" disabled={submitting}>{submitting ? 'アップロード中...' : '追加'}</Button>

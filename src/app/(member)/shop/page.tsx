@@ -73,9 +73,9 @@ export default function ShopCatalogPage() {
             const catColor = PRODUCT_CATEGORY_COLORS[product.category as ProductCategory];
             return (
               <Card key={product.id} className="cursor-pointer" onClick={() => router.push(`/shop/${product.id}`)}>
-                {product.imageUrl ? (
+                {product.imageUrls[0] ? (
                   <div className="w-full h-28 bg-gray-100 rounded-lg mb-2 overflow-hidden">
-                    <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                    <img src={product.imageUrls[0]} alt={product.name} className="w-full h-full object-cover" />
                   </div>
                 ) : (
                   <div className="w-full h-28 bg-gray-50 rounded-lg mb-2 flex items-center justify-center">
