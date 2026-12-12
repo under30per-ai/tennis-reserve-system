@@ -151,20 +151,18 @@ export async function useTicket(
   if (ticket.remainingCount <= 0) throw new Error('チケットの残り回数がありません');
   if (new Date(ticket.expiresAt) < new Date()) throw new Error('チケットの有効期限が切れています');
 
-  const result = await db.transaction(async (tx) => {
-    await tx
-      .update(memberTickets)
-      .set({ remainingCount: ticket.remainingCount - 1 })
-      .where(eq(memberTickets.id, memberTicketId));
+  // 順次実行（neon-httpはトランザクション非対応）
+  await db
+    .update(memberTickets)
+    .set({ remainingCount: ticket.remainingCount - 1 })
+    .where(eq(memberTickets.id, memberTicketId));
 
-    const rows = await tx
-      .insert(ticketUsages)
-      .values({ memberTicketId, reservationId })
-      .returning();
-    return rows;
-  });
+  const rows = await db
+    .insert(ticketUsages)
+    .values({ memberTicketId, reservationId })
+    .returning();
 
-  return toTicketUsage(result[0]);
+  return toTicketUsage(rows[0]);
 }
 
 export async function getTicketUsageHistory(memberTicketId: string): Promise<TicketUsage[]> {

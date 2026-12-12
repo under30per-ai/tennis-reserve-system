@@ -140,13 +140,8 @@ describe('useTicket', () => {
     const usage = ticketUsageRow();
 
     mockDb.select.mockReturnValue(createChainMock([ticket]));
-
-    // Mock transaction
-    const txMock = {
-      update: vi.fn().mockReturnValue(createChainMock([])),
-      insert: vi.fn().mockReturnValue(createChainMock([usage])),
-    };
-    mockDb.transaction.mockImplementation(async (fn: Function) => fn(txMock));
+    mockDb.update.mockReturnValue(createChainMock([]));
+    mockDb.insert.mockReturnValue(createChainMock([usage]));
 
     const result = await useTicket('mt1', 'r1');
     expect(result.memberTicketId).toBe('mt1');
